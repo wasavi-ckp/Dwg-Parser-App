@@ -1,0 +1,125 @@
+2026/03/05
+使用 python 開發一個 windows 11 操作環境的 app
+主要功能 : 
+1.讀取及解析營造產業相關 AutoCAD DWG 檔。
+2.多個檔案可依硬體能力，同步讀取、解析交叉比對。
+3.並將其中所有電氣、弱電、給排水、消防等系統所有管、線、相關設備之解析結果產出至 excel 檔。
+4.解析過程 log 資訊存於 log.txt。
+
+畫面需要顯示資訊 :
+1.來源資料路徑 : 存放 AutoCAD DWG 檔
+2.資料產出路徑 : 存放產出之 excel 檔及 log.txt
+3.解析過程、進度、使用時間等資訊
+4.啟動/停止按鈕
+
+先確認需要那些功能的細節資訊，並確認開發步驟
+
+專案結構
+dwg_parser_app/
+├── main.py              # 程式入口
+├── 1_ui/
+│   ├── main_window.py   # 主視窗 (tkinter)
+│   └── log_panel.py     # 日誌面板元件
+├── 2_output/
+│   ├── excel_writer.py  # Excel 輸出（openpyxl）
+│   └── log_writer.py    # log.txt 寫入
+├── 3_core/
+│   ├── dwg_reader.py    # DWG 讀取（ezdxf）
+│   ├── layer_detector.py # 圖層自動偵測分類
+│   ├── entity_parser.py  # 實體解析（LINE/POLYLINE/BLOCK）
+│   └── system_classifier.py # 電氣/弱電/給排水/消防 分類
+├── 4_utils/
+│   └── thread_manager.py # 多執行緒排程
+└── requirements.txt
+
+1_ui
+┌─────────────────────────────────────────────┐
+│  🏗️  DWG 工程圖面解析工具                    │
+├─────────────────────────────────────────────┤
+│ 來源路徑: [___________________] [瀏覽]       │
+│ 輸出路徑: [___________________] [瀏覽]       │
+│ 執行緒數: [━━━━━●━━━] 4 threads              │
+├─────────────────────────────────────────────┤
+│ 進度: ████████░░ 80%   已用時: 00:02:34      │
+│ 目前處理: Floor_03_E.dwg                     │
+├─────────────────────────────────────────────┤
+│ [解析日誌]                                   │
+│ 12:34:01 讀取 Floor_01_E.dwg...              │
+│ 12:34:03 偵測到 47 個圖層                    │
+│ 12:34:05 ✓ 電氣系統: 234 線路, 89 設備       │
+│ ...                                         │
+├─────────────────────────────────────────────┤
+│ [使用時間]       [hh:mm:ss]                  │
+├─────────────────────────────────────────────┤
+│        [▶ 開始解析]    [⏹ 停止]             │
+└─────────────────────────────────────────────┘
+
+2_output
+loop = {
+    "Id" : "迴路 id"
+    "System": "系統",
+    "Description" : "迴路說明",
+    "Specification" : {
+        "Material": "材質",
+        "Standard": "規範",
+        "Schedule": "Sch. 40 管壁厚度等級",
+        "NominalDiameter": "DN100 標稱管徑"
+    },
+    "Cores" : "條數",
+    "Runs" : "組數",
+    "Segment": {
+    "Columns": ["Building", "Floor", "X", "Y", "Z"],
+    "Rows": [
+        ["A棟", "B1F", 10.0, 20.0, -3.5],
+        ["A棟", "1F",  10.0, 20.0,  0.0],
+        ["A棟", "2F",  10.0, 20.0,  4.0],
+        ["B棟", "1F",  50.0, 30.0,  0.0],
+        ["B棟", "2F",  50.0, 30.0,  4.0]
+    ]
+    }
+}
+
+equipment = {
+    "Id":          "EQ-01",
+    "System":      "Chilled Water System",
+    "Type":        "Chiller",
+    "Label":       "Primary Chiller No.1",
+    "Description": "主冷凍機 1號",
+    "Location": {
+        "Building": "A棟",
+        "Floor":    "B1F",
+        "X":        10.0,
+        "Y":        20.0,
+        "Z":        -3.5
+    },
+    "Specification": {
+        "brand":        "Carrier",
+        "model":        "30XA-400",
+        "capacity_kw":  400,
+        "power_kw":     90,
+        "voltage":      "380V",
+        "phase":        3,
+        "frequency_hz": 60,
+        "refrigerant":  "R-134a"
+    },
+    "Port": {
+        "columns": ["PortId", "Type",    "Direction", "Fluid",         "Nominal_Diameter"],
+        "rows": [
+            ["PT-01", "Pipe", "Inlet",  "Chilled Water", "DN150"],
+            ["PT-02", "Pipe", "Outlet", "Chilled Water", "DN150"],
+            ["PT-03", "Pipe", "Inlet",  "Cooling Water", "DN150"],
+            ["PT-04", "Pipe", "Outlet", "Cooling Water", "DN150"],
+            ["PT-05", "Power","Inlet",  "Power",         "3C×35mm²"]
+        ]
+    },
+    "Connection": {
+        "columns": ["PortId", "LoopId", "SegmentId"],
+        "rows": [
+            ["PT-01", "L-01", "SEG-01"],
+            ["PT-02", "L-01", "SEG-02"],
+            ["PT-03", "L-02", "SEG-03"],
+            ["PT-04", "L-02", "SEG-04"],
+            ["PT-05", "L-03", "SEG-05"]
+        ]
+    }
+}
